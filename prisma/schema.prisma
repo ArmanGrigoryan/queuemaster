@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  STAFF // counter staff
+}
+
+enum TicketStatus {
+  WAITING
+  CALLED
+  SERVING
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(STAFF)
+  createdAt    DateTime @default(now())
+}
+
+model ServiceType {
+  id             String           @id @default(cuid())
+  /// One or two capital letters that start every ticket number of this service (A -> A101, A102, ...).
+  prefix         String           @unique
+  nameEn         String
+  nameNl         String
+  nameFr         String
+  descEn         String
+  descNl         String
+  descFr         String
+  /// Used for wait estimates until enough real services have been measured.
+  defaultMinutes Int              @default(8)
+  active         Boolean          @default(true)
+  sortOrder      Int              @default(0)
+  tickets        Ticket[]
+  counters       CounterService[]
+}
+
+model Counter {
+  id       String           @id @default(cuid())
+  name     String           @unique
+  active   Boolean          @default(true)
+  services CounterService[]
+  tickets  Ticket[]
+}
+
+/// Which services a counter can serve.
+model CounterService {
+  counterId     String
+  counter       Counter     @relation(fields: [counterId], references: [id], onDelete: Cascade)
+  serviceTypeId String
+  serviceType   ServiceType @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+
+  @@id([counterId, serviceTypeId])
+}
+
+/// A queue ticket. The number (prefix + seq) never changes, even when the ticket is transferred to another queue. No personal data is stored.
+model Ticket {
+  id            String       @id @default(cuid())
+  prefix        String
+  seq           Int
+  queueDate     DateTime     @db.Date
+  serviceTypeId String
+  serviceType   ServiceType  @relation(fields: [serviceTypeId], references: [id])
+  status        TicketStatus @default(WAITING)
+  token         String       @unique
+  issuedAt      DateTime     @default(now())
+  /// When the ticket entered its current queue (issue time, or the moment of a transfer). The queue order follows this.
+  queuedAt      DateTime     @default(now())
+  calledAt      DateTime?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  counterId     String?
+  counter       Counter?     @relation(fields: [counterId], references: [id])
+  callCount     Int          @default(0)
+  transferCount Int          @default(0)
+
+  @@unique([prefix, queueDate, seq])
+  @@index([status, serviceTypeId, queuedAt])
+  @@index([queueDate])
+}
+
+/// Opening hours per weekday (0 = Sunday). Tickets can only be issued while open.
+model OpeningHour {
+  dow    Int     @id
+  opens  String  @default("09:00")
+  closes String  @default("17:00")
+  closed Boolean @default(false)
+}
+
+model Setting {
+  id           Int    @id
+  timezone     String @default("Europe/Brussels")
+  /// A queue stops issuing tickets when this many are waiting for one service.
+  maxWaiting   Int    @default(40)
+  /// A called ticket can be recalled until it has been called this many times; then it has to be skipped.
+  maxCalls     Int    @default(3)
+  displayTitle String @default("Now serving")
+  displayNext  Int    @default(5)
+  announcement String @default("")
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  entity    String
+  entityId  String?
+  detail    String?
+  createdAt DateTime @default(now())
+}
