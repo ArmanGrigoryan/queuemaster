@@ -286,3 +286,24 @@ export async function updateSettings(i: { maxWaiting: number; maxCalls: number; 
   const data = { maxWaiting: i.maxWaiting, maxCalls: i.maxCalls, displayTitle: title, displayNext: i.displayNext, announcement: i.announcement.trim() };
   await db.$transaction([db.setting.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } }), db.activityLog.create({ data: { actor, action: "settings.updated", entity: "Setting", entityId: "1" } })]);
 }
+
+/** What the kiosk shows per service: how many are waiting and the estimated wait for a new ticket (an estimate, never a promise). */
+export async function kioskInfo(now = new Date()) {
+  const settings = await getSettings();
+  const date = localParts(now, settings.timezone).date;
+  const [services, open] = await Promise.all([
+    db.serviceType.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+    isOpenNow(now, settings.timezone, await getHours()),
+  ]);
+  const rows = await Promise.all(
+    services.map(async (s) => {
+      const [waiting, counters, avg] = await Promise.all([
+        db.ticket.count({ where: { serviceTypeId: s.id, queueDate: dayDate(date), status: "WAITING" } }),
+        db.counter.count({ where: { active: true, services: { some: { serviceTypeId: s.id } } } }),
+        serviceAverage(s.id, s.defaultMinutes, now),
+      ]);
+      return { service: s, waiting, estimate: estimateWait(waiting, avg, counters) };
+    }),
+  );
+  return { open, rows };
+}

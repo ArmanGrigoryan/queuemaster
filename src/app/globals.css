@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
-/* LaundryTrack identity: deep navy and fresh blue. */
+/* QueueMaster identity: deep green and teal. */
 :root {
-  --bg: #f2f8fc;
+  --bg: #f3f7f6;
   --surface: #ffffff;
-  --ink: #10283a;
-  --muted: #4d6577;
-  --line: #d4e4ef;
-  --brass: #0a74b8;
+  --ink: #12302d;
+  --muted: #4c6764;
+  --line: #d3e3df;
+  --brass: #0f766e;
   --brass-ink: #ffffff;
-  --charcoal: #10283a;
+  --charcoal: #12302d;
   --danger: #a3261c;
   --ok: #2f6b3a;
 }

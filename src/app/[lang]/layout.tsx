@@ -12,9 +12,9 @@ export function generateStaticParams() {
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: "LaundryTrack Demo",
+  applicationName: "QueueMaster Demo",
   icons: { icon: "/icon.svg" },
-  openGraph: { type: "website", siteName: "LaundryTrack Demo" },
+  openGraph: { type: "website", siteName: "QueueMaster Demo" },
   twitter: { card: "summary" },
 };
 
